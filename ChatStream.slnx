@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ChatStream.Api/ChatStream.Api.csproj" />
+    <Project Path="src/ChatStream.AppHost/ChatStream.AppHost.csproj" />
+    <Project Path="src/ChatStream.ServiceDefaults/ChatStream.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ChatStream.Api.Tests/ChatStream.Api.Tests.csproj" />
+  </Folder>
+</Solution>

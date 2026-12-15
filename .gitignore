@@ -1,0 +1,36 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+coverage*.xml
+
+# Node / frontend
+node_modules/
+web/dist/
+*.tsbuildinfo
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Secretos y configuración local (nunca al repositorio)
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pfx
+*.pem
+secrets.json
+
+# Aspire / azd
+.azure/
+.aspire/
+
+# Sistema
+.DS_Store
+Thumbs.db
