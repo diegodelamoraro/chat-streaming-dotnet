@@ -114,13 +114,14 @@ public static class Extensions
         // La respuesta solo contiene el estado agregado ("Healthy"/"Unhealthy"), sin detalles internos.
 
         // Todas las comprobaciones (incluida la base de datos) deben pasar para recibir tráfico.
-        app.MapHealthChecks(HealthEndpointPath);
+        // Anónimos: las sondas de la plataforma no llevan token.
+        app.MapHealthChecks(HealthEndpointPath).AllowAnonymous();
 
         // Solo las comprobaciones con la etiqueta "live" indican que el proceso sigue vivo.
         app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
         {
             Predicate = r => r.Tags.Contains("live")
-        });
+        }).AllowAnonymous();
 
         return app;
     }

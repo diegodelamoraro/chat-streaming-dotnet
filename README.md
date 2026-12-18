@@ -32,6 +32,69 @@ dotnet run --project src/ChatStream.AppHost
 
 Se abre el dashboard de Aspire con tres recursos: `postgres`, `api` y `web`.
 
+> La API **no arranca** hasta que el modelo por defecto tenga sus credenciales (ver la sección siguiente). El error del dashboard indica qué proveedor falta configurar.
+
+## Modelos de IA y credenciales
+
+Los modelos se definen en la sección `Llm` de [`src/ChatStream.Api/appsettings.json`](src/ChatStream.Api/appsettings.json). Por defecto están habilitados **Claude Haiku 5.5** (modelo por defecto) y **Claude Opus 5.5**; Ollama viene deshabilitado.
+
+### Guardar las claves (nunca en el repositorio)
+
+En local, las claves van a [`dotnet user-secrets`](https://learn.microsoft.com/aspnet/core/security/app-secrets), que las guarda fuera del proyecto. Para Claude, crea una clave de API en la Claude Console y ejecuta:
+
+```bash
+dotnet user-secrets set "Llm:Providers:Claude:ApiKey" "<tu-clave>" --project src/ChatStream.Api
+```
+
+Otros proveedores:
+
+```bash
+dotnet user-secrets set "Llm:Providers:OpenAI:ApiKey" "<tu-clave>" --project src/ChatStream.Api
+dotnet user-secrets set "Llm:Providers:AzureOpenAI:Endpoint" "https://<recurso>.openai.azure.com" --project src/ChatStream.Api
+dotnet user-secrets set "Llm:Providers:AzureOpenAI:ApiKey" "<tu-clave>" --project src/ChatStream.Api
+```
+
+Para ver qué hay guardado: `dotnet user-secrets list --project src/ChatStream.Api`. En Azure, las claves viven en Key Vault.
+
+Al arrancar, la API comprueba que cada proveedor con modelos habilitados tiene su clave o endpoint. Si falta algo, no arranca y el error nombra la clave que falta, sin mostrar valores.
+
+### Añadir un modelo
+
+Añade una entrada en `Llm:Models`. La clave es el id interno, que es el que se guarda en cada conversación:
+
+```json
+"gpt-mini": {
+  "DisplayName": "GPT mini",
+  "Provider": "OpenAI",
+  "ProviderModelId": "<id del modelo en OpenAI>",
+  "InputPricePerMillion": 0.15,
+  "OutputPricePerMillion": 0.60
+}
+```
+
+| Campo | Significado |
+|---|---|
+| `Provider` | `Claude`, `AzureOpenAI`, `OpenAI` u `Ollama` |
+| `ProviderModelId` | Id del modelo en el proveedor (en Azure OpenAI, el nombre del *deployment*) |
+| `InputPricePerMillion` / `OutputPricePerMillion` | Dólares por millón de tokens, para estimar el coste |
+| `Enabled` | `false` lo oculta sin borrarlo (por defecto `true`) |
+
+Reinicia la API: el modelo aparece en `GET /api/models` y en el selector, sin tocar código. Para cambiar el modelo por defecto, cambia `Llm:DefaultModelId`.
+
+### Probar sin clave de pago: Ollama en local
+
+1. Instala [Ollama](https://ollama.com) y descarga un modelo: `ollama pull llama3.2`
+2. Habilítalo como modelo por defecto y deshabilita los de Claude (también con user-secrets, para no tocar `appsettings.json`):
+
+```bash
+dotnet user-secrets set "Llm:Models:local-ollama:Enabled" "true" --project src/ChatStream.Api
+dotnet user-secrets set "Llm:DefaultModelId" "local-ollama" --project src/ChatStream.Api
+dotnet user-secrets set "Llm:Models:claude-haiku:Enabled" "false" --project src/ChatStream.Api
+dotnet user-secrets set "Llm:Models:claude-opus:Enabled" "false" --project src/ChatStream.Api
+```
+
+3. Arranca con `dotnet run --project src/ChatStream.AppHost`. Ollama escucha por defecto en `http://localhost:11434` (`Llm:Providers:Ollama:Endpoint`).
+
 ## Tests
 
 ```bash

@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.PostgreSql;
 
 namespace ChatStream.Api.Tests.Infrastructure;
@@ -17,6 +16,11 @@ namespace ChatStream.Api.Tests.Infrastructure;
 public sealed class ChatStreamApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg17").Build();
+
+    /// <summary>Modelos del catálogo de test. Los de Claude del appsettings.json se deshabilitan.</summary>
+    public const string DefaultModelId = "test-default";
+    public const string OtherModelId = "test-other";
+    public const string DisabledModelId = "claude-opus";
 
     public FakeChatClient ChatClient { get; } = new();
 
@@ -34,10 +38,25 @@ public sealed class ChatStreamApiFactory : WebApplicationFactory<Program>, IAsyn
         builder.UseSetting("ConnectionStrings:chatstream", _postgres.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "true");
 
+        // Catálogo sin secretos: modelos de Ollama ficticios (solo piden endpoint) servidos por el cliente falso.
+        builder.UseSetting("Llm:DefaultModelId", DefaultModelId);
+        builder.UseSetting("Llm:Models:claude-haiku:Enabled", "false");
+        builder.UseSetting("Llm:Models:claude-opus:Enabled", "false");
+        foreach (var (id, name, input, output) in new[]
+                 { (DefaultModelId, "Modelo de test", "2", "10"), (OtherModelId, "Otro modelo de test", "4", "20") })
+        {
+            builder.UseSetting($"Llm:Models:{id}:DisplayName", name);
+            builder.UseSetting($"Llm:Models:{id}:Provider", "Ollama");
+            builder.UseSetting($"Llm:Models:{id}:ProviderModelId", $"fake-{id}");
+            builder.UseSetting($"Llm:Models:{id}:InputPricePerMillion", input);
+            builder.UseSetting($"Llm:Models:{id}:OutputPricePerMillion", output);
+        }
+
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<IChatClient>();
-            services.AddSingleton<IChatClient>(ChatClient);
+            // El último registro con la misma clave gana: sustituye a los clientes reales.
+            services.AddKeyedSingleton<IChatClient>(DefaultModelId, ChatClient);
+            services.AddKeyedSingleton<IChatClient>(OtherModelId, ChatClient);
         });
     }
 
