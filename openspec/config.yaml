@@ -1,0 +1,6 @@
+schema: spec-driven
+
+# Contexto del proyecto para los artefactos de OpenSpec.
+context: |
+  Proyecto de portafolio ChatStream: ASP.NET Core 10, Aspire, EF Core + PostgreSQL, Microsoft.Extensions.AI, React + Vite y Azure.
+  Escribe todos los artefactos en español.

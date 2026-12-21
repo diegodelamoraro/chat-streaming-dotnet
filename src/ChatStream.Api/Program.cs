@@ -14,7 +14,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
 // PostgreSQL: Aspire inyecta la cadena de conexión "chatstream" y añade health check, reintentos y trazas.
-builder.AddNpgsqlDbContext<AppDbContext>("chatstream");
+// Variante Azure: en Azure se autentica con la identidad administrada (Entra ID); en local, con la
+// contraseña de la cadena de conexión del contenedor.
+builder.AddAzureNpgsqlDbContext<AppDbContext>("chatstream");
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<OrphanedGenerationCleaner>();
@@ -46,6 +48,11 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     StatusCodeSelector = ex => ex is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
 });
 app.UseStatusCodePages();
+
+// HSTS fuera de desarrollo (tarea 10.4). En Azure, Container Apps termina TLS y reenvía X-Forwarded-Proto
+// (ASPNETCORE_FORWARDEDHEADERS_ENABLED lo activa en el AppHost), así que la API ve las peticiones como https.
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
 
 // Build de React (producción): público, por eso va antes de la autenticación.
 app.UseFrontend();

@@ -1,0 +1,10 @@
+# Azure Developer CLI (tarea 10.2). azd lee el modelo de Aspire del AppHost y genera la infraestructura:
+# Container Apps (+ registro y Log Analytics), PostgreSQL Flexible Server, Key Vault y el presupuesto.
+#   azd auth login
+#   azd up            # pide la clave de Claude y el email del presupuesto la primera vez
+name: chatstream
+services:
+  app:
+    language: dotnet
+    project: ./src/ChatStream.AppHost/ChatStream.AppHost.csproj
+    host: containerapp

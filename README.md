@@ -2,7 +2,7 @@
 
 Chat con IA en streaming construido con **ASP.NET Core (.NET 10)**, **Microsoft.Extensions.AI**, **EF Core + PostgreSQL**, **React + TypeScript** y **.NET Aspire**.
 
-> 🚧 En construcción. Especificaciones en [`openspec/changes/chat-streaming-dotnet`](../../openspec/changes/chat-streaming-dotnet/proposal.md).
+> 🚧 En construcción. Especificaciones en [`openspec/changes/chat-streaming-dotnet`](openspec/changes/chat-streaming-dotnet/proposal.md).
 
 ## Estructura
 
@@ -125,6 +125,34 @@ El token de acceso (15 minutos) solo vive en memoria; el de renovación se guard
 - los tokens de acceso son de vida corta.
 
 Es un compromiso aceptable para un proyecto de portafolio; en un producto real el token de renovación iría en una cookie `HttpOnly`.
+
+## Despliegue en Azure
+
+La infraestructura se genera a partir del modelo de Aspire del AppHost con [Azure Developer CLI](https://learn.microsoft.com/azure/developer/azure-developer-cli/) ([`azure.yaml`](azure.yaml)):
+
+| Recurso | Para qué |
+|---|---|
+| Azure Container Apps (+ Container Registry y Log Analytics) | La API, que sirve también el frontend |
+| Azure Database for PostgreSQL Flexible Server | Base de datos, con autenticación Entra ID (sin contraseña) |
+| Key Vault | La clave de Claude, leída por la API con su identidad administrada |
+| Presupuesto mensual ([`infra/budget.bicep`](src/ChatStream.AppHost/infra/budget.bicep)) | Aviso por email al 80 % del gasto real y al 100 % del previsto |
+
+```bash
+azd auth login
+azd up      # la primera vez pide la clave de Claude, el email del presupuesto y la región
+```
+
+> Coste orientativo con la demo encendida: unos 15–40 USD al mes, más el consumo de tokens. `azd down --purge` lo elimina todo.
+
+### Despliegue continuo
+
+El workflow [`ci.yml`](.github/workflows/ci.yml) compila y prueba en cada push y pull request. En `main`, el job **Desplegar en Azure** ejecuta `azd provision` y `azd deploy` autenticándose con **OIDC**: no hay credenciales de Azure guardadas en GitHub. Para activarlo, una sola vez:
+
+```bash
+azd pipeline config   # crea la credencial federada y las variables AZURE_* del repositorio
+```
+
+Mientras la variable `AZURE_CLIENT_ID` no exista, el job se omite.
 
 ## Versiones de paquetes
 

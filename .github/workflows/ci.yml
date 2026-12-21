@@ -1,0 +1,130 @@
+# Integración continua (tarea 10.1): compila y prueba la API y el frontend en cada push y pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  api:
+    name: API (.NET)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      # Debug: el build del frontend (target BuildFrontend) solo se ejecuta en Release; aquí lo cubre el job "web".
+      - name: Build (warnings como errores)
+        run: dotnet build --no-restore -warnaserror
+
+      # Los tests de integración levantan PostgreSQL con Testcontainers (Docker viene en los runners de Ubuntu)
+      # y usan un cliente de IA falso: no hace falta ninguna clave.
+      - name: Test
+        run: dotnet test --no-build --logger "trx;LogFileName=api-tests.trx" --results-directory TestResults
+
+      - name: Publicar resultados de tests
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: api-test-results
+          path: TestResults/*.trx
+          if-no-files-found: ignore
+
+  web:
+    name: Frontend (React)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - name: Lint
+        run: npm run lint -- --deny-warnings
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  # Despliegue en Azure (tarea 10.3) tras pasar los tests, solo en main. Sin secretos de larga duración
+  # para Azure: GitHub emite un token OIDC y azd lo canjea por uno de Entra ID mediante una credencial
+  # federada. `azd pipeline config` crea la credencial y las variables; hasta entonces el job se omite.
+  deploy:
+    name: Desplegar en Azure
+    needs: [api, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_ENV_NAME: ${{ vars.AZURE_ENV_NAME }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      # La imagen de la API se compila en Release, que ejecuta el build del frontend (npm).
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: Azure/setup-azd@v2
+
+      - name: Iniciar sesión en Azure (credencial federada OIDC)
+        run: >
+          azd auth login
+          --client-id "$AZURE_CLIENT_ID"
+          --federated-credential-provider github
+          --tenant-id "$AZURE_TENANT_ID"
+
+      # Los parámetros de Aspire (clave de Claude, email del presupuesto) los guarda
+      # `azd pipeline config` en este secreto; la clave acaba en Key Vault.
+      - name: Aprovisionar infraestructura
+        run: azd provision --no-prompt
+        env:
+          AZD_INITIAL_ENVIRONMENT_CONFIG: ${{ secrets.AZD_INITIAL_ENVIRONMENT_CONFIG }}
+
+      - name: Desplegar
+        run: azd deploy --no-prompt
