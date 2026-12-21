@@ -73,7 +73,7 @@
 
 ## 10. CI/CD y despliegue
 
-- [ ] 10.1 Crear el workflow de GitHub Actions (restore, build con `-warnaserror`, tests .NET, tests y build del frontend); verificar que pasa en un PR
+- [x] 10.1 Crear el workflow de GitHub Actions (restore, build con `-warnaserror`, tests .NET, tests y build del frontend); verificar que pasa en un PR
 - [ ] 10.2 Preparar el despliegue con `azd` (Container Apps, PostgreSQL Flexible Server, Key Vault con identidad administrada, Log Analytics); verificar con `azd up` que la app responde en la URL pública
 - [ ] 10.3 Añadir el job de despliegue en `main` con OIDC (sin secretos de larga duración); verificar que un push a `main` despliega
 - [ ] 10.4 Añadir cabeceras de seguridad (CSP estricta, HSTS) y alerta de presupuesto en Azure; verificar las cabeceras con las herramientas del navegador
