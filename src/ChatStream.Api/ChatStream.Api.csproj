@@ -29,4 +29,24 @@
     <InternalsVisibleTo Include="ChatStream.Api.Tests" />
   </ItemGroup>
 
+  <!--
+    Tarea 9.8: en Release se compila el frontend y se copia a wwwroot para que la API lo sirva.
+    En Debug (desarrollo con Aspire) lo sirve Vite. Para omitirlo (p. ej. en un Dockerfile que compila
+    el frontend en otra etapa): -p:BuildFrontend=false
+  -->
+  <PropertyGroup>
+    <FrontendDir>$(MSBuildProjectDirectory)\..\..\web\</FrontendDir>
+    <BuildFrontend Condition="'$(BuildFrontend)' == '' and '$(Configuration)' == 'Release'">true</BuildFrontend>
+  </PropertyGroup>
+
+  <Target Name="BuildFrontend" BeforeTargets="Build" Condition="'$(BuildFrontend)' == 'true'">
+    <Exec Command="npm ci" WorkingDirectory="$(FrontendDir)" Condition="!Exists('$(FrontendDir)node_modules')" />
+    <Exec Command="npm run build" WorkingDirectory="$(FrontendDir)" />
+    <RemoveDir Directories="$(MSBuildProjectDirectory)\wwwroot" />
+    <ItemGroup>
+      <FrontendDist Include="$(FrontendDir)dist\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FrontendDist)" DestinationFiles="@(FrontendDist->'$(MSBuildProjectDirectory)\wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
+
 </Project>

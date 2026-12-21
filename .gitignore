@@ -11,6 +11,8 @@ coverage*.xml
 # Node / frontend
 node_modules/
 web/dist/
+# Copia del build de React que genera la compilación Release de la API (tarea 9.8)
+src/ChatStream.Api/wwwroot/
 *.tsbuildinfo
 
 # IDE

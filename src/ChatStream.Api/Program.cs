@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using ChatStream.Api.Data;
 using ChatStream.Api.Features.Auth;
 using ChatStream.Api.Features.Conversations;
+using ChatStream.Api.Features.Frontend;
 using ChatStream.Api.Features.Llm;
 using ChatStream.Api.Features.Messages;
 using ChatStream.Api.Features.Titles;
@@ -45,6 +46,9 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     StatusCodeSelector = ex => ex is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
 });
 app.UseStatusCodePages();
+
+// Build de React (producción): público, por eso va antes de la autenticación.
+app.UseFrontend();
 
 app.UseAuthentication();
 app.UseAuthorization();

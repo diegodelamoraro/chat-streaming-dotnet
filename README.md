@@ -103,6 +103,29 @@ dotnet test
 
 Los tests de integración levantan un PostgreSQL real con Testcontainers y usan un cliente de IA falso: no llaman a ningún proveedor real ni gastan tokens.
 
+Frontend (Vitest: cliente HTTP, parser SSE, hook `useChatStream` y saneado del Markdown):
+
+```bash
+cd web && npm test
+```
+
+## Frontend
+
+React + TypeScript + Vite en [`web/`](web/), con TanStack Query para la API REST y un hook propio (`useChatStream`) que lee la respuesta SSE con `fetch` y la detiene con `AbortController`.
+
+- **Desarrollo:** Aspire arranca Vite, que reenvía `/api` a la API (mismo origen, sin CORS).
+- **Producción:** al compilar la API en `Release` se ejecuta `npm run build` y el resultado se copia a `src/ChatStream.Api/wwwroot` (ignorado por git). La API sirve esos archivos y devuelve `index.html` en cualquier ruta del cliente; las rutas `/api` nunca reciben HTML. Para omitir este paso (por ejemplo, si un Dockerfile compila el frontend en otra etapa): `-p:BuildFrontend=false`.
+
+### Seguridad de la sesión
+
+El token de acceso (15 minutos) solo vive en memoria; el de renovación se guarda en `localStorage` para mantener la sesión al recargar. Eso lo expone si alguna vez se ejecutara JavaScript ajeno en la página (XSS). Se mitiga así:
+
+- las respuestas del modelo se muestran como Markdown **saneado** (sin HTML crudo ni enlaces `javascript:`);
+- la API envía una **Content-Security-Policy** estricta (`script-src 'self'`, sin scripts en línea);
+- los tokens de acceso son de vida corta.
+
+Es un compromiso aceptable para un proyecto de portafolio; en un producto real el token de renovación iría en una cookie `HttpOnly`.
+
 ## Versiones de paquetes
 
 Todas las versiones de NuGet se fijan en [`Directory.Packages.props`](Directory.Packages.props) (Central Package Management).
