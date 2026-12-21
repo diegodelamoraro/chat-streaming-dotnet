@@ -1,5 +1,7 @@
 # ChatStream
 
+[![CI](https://github.com/diegodelamoraro/chat-streaming-dotnet/actions/workflows/ci.yml/badge.svg)](https://github.com/diegodelamoraro/chat-streaming-dotnet/actions/workflows/ci.yml)
+
 Chat con IA en streaming construido con **ASP.NET Core (.NET 10)**, **Microsoft.Extensions.AI**, **EF Core + PostgreSQL**, **React + TypeScript** y **.NET Aspire**.
 
 > 🚧 En construcción. Especificaciones en [`openspec/changes/chat-streaming-dotnet`](openspec/changes/chat-streaming-dotnet/proposal.md).
